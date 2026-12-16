@@ -3,11 +3,12 @@
 #include <string.h>
 #include <math.h>
 
-#define NUM_PIX 784 	// Number of pixles is 28 x 28 because of the size of the mnist pictures
-#define NUM_VECTORS 784	// Number of Vectors is 28 x 28 because of the pixle size of the mnist pictures
-#define HV_DIM 1024		// This is just the size of the Hypervectors
-#define GRAY_TOT 256 	// Highest value possible for a grayscale pixel
-#define BUFFER_SIZE 8192// stores the size allocated to the inputs from the csv files
+#define NUM_PIX 784 		// Number of pixles is 28 x 28 because of the size of the mnist pictures
+#define NUM_VECTORS 784		// Number of Vectors is 28 x 28 because of the pixle size of the mnist pictures
+#define HV_DIM 1024			// This is just the size of the Hypervectors
+#define GRAY_TOT 256 		// Highest value possible for a grayscale pixel
+#define BUFFER_SIZE 8192	// Stores the size allocated to the inputs from the csv files
+#define AMOUNT_OF_DIDGITS 3 // Amount of didgets parced
 
 int* mnist_to_array(char*);
 void print_mnist(int, int);
@@ -18,6 +19,13 @@ int** make_color_vectors(int*);
 double cos_comp(int*, int*, int);
 int* combine_vectors(int**, int**);
 void print_hypervector(int*);
+
+/*	How to make a new commit:
+* enter into project folder in terminal
+* 'git add .'
+* 'git commit -m "Describe your changes here"'
+* 'git push'
+*/
 
 int main(){
 
@@ -37,7 +45,7 @@ int main(){
 
 	char buffer[BUFFER_SIZE];
 	int count = 0;
-	while(count < 3 && fgets (buffer, sizeof(buffer), fp)){
+	while(count < AMOUNT_OF_DIDGITS && fgets (buffer, sizeof(buffer), fp)){
 		int* mnist_nums = mnist_to_array(buffer);
 		if(!mnist_nums) break;
 
@@ -68,7 +76,7 @@ int main(){
 * Memory management tool, creates 2D arrays 
 * input: two ints, row size and collum size
 * output: list of pointers to the arrays with the enterd size
-*/
+*/ // Note: mnist_train.csv will be ignored, it's too big
 int** make_2D_int_vectors(int rows, int cols){
 	int* data = calloc(rows * cols, sizeof(int));
 	int** row_ptr = malloc(cols * sizeof(int*));
@@ -285,4 +293,9 @@ void print_hypervector(int* hypervector){
 		printf("%4d:%3d | ", i, hypervector[i]);
 		if (i % 8 == 0) printf("\n");
 	}
-} //
+}
+
+// TODO: Define my tolerance for the Hypervectors
+// 		Trim HVs to binary based on those tolerances
+// 		Compare HVs, and connect labels
+// 		Find way to calculate accuracy 
