@@ -8,7 +8,7 @@
 #define HV_DIM 1024			// This is just the size of the Hypervectors
 #define GRAY_TOT 256 		// Highest value possible for a grayscale pixel
 #define BUFFER_SIZE 8192	// Stores the size allocated to the inputs from the csv files
-#define AMOUNT_OF_DIDGITS 3 // Amount of didgets parced
+#define AMOUNT_OF_DIDGITS 60000 // Amount of didgets parced
 
 int* mnist_to_array(char*);
 void print_mnist(int, int);
@@ -18,7 +18,9 @@ void destroyArray(int**);
 int** make_color_vectors(int*);
 double cos_comp(int*, int*, int);
 int* combine_vectors(int**, int**);
-void print_hypervector(int*);
+void print_hypervector(int*);	// Returns average of un-bounded values of hypervector
+float get_average(int*, int);
+double get_standard_deviation(float*, int);
 
 /*	How to make a new commit:
 * enter into project folder in terminal
@@ -44,22 +46,29 @@ int main(){
 	// print_vectors(basis_vectors);
 
 	char buffer[BUFFER_SIZE];
+	int sum = 0;
 	int count = 0;
+	float* avgs = calloc(AMOUNT_OF_DIDGITS, sizeof(float));
 	while(count < AMOUNT_OF_DIDGITS && fgets (buffer, sizeof(buffer), fp)){
 		int* mnist_nums = mnist_to_array(buffer);
 		if(!mnist_nums) break;
 
-		int label = mnist_nums[0];
+		// int label = mnist_nums[0];
 		for(int i = 0; i < NUM_PIX + 1; i++){
-			print_mnist(mnist_nums[i], i);
+			//print_mnist(mnist_nums[i], i);
 		} 
 
 		int** color_vectors = make_color_vectors(mnist_nums);
 		// print_vectors(color_vectors);
 		int* hypervector = combine_vectors(basis_vectors, color_vectors);
 	
-		printf("Label: %d\n",label);
-		if(hypervector) print_hypervector(hypervector);
+		// printf("Label: %d\n",label);
+		if(hypervector){
+			int avg = get_average(hypervector, HV_DIM);
+			sum += avg;
+			avgs[count] = avg;
+		}
+
 		
 		free(hypervector);
 		destroyArray(color_vectors);
@@ -67,6 +76,10 @@ int main(){
 		count++;
 	}
 
+	float standard_deviation = get_standard_deviation(avgs, count);
+	printf("standard_deviation: %.3f\n", standard_deviation);
+	printf("Big Average: %.3f\n", (sum/(float)count));
+ 
 	destroyArray(basis_vectors);
 	fclose(fp);
 	return 0;
@@ -289,10 +302,61 @@ double cos_comp(int* a, int* b, int dim){
 * output: none, just printing
 */
 void print_hypervector(int* hypervector){
-	for(int i = 0; i < HV_DIM; i++){
-		printf("%4d:%3d | ", i, hypervector[i]);
+	if(!hypervector) return;
+
+	for(int i = 1; i <= HV_DIM; i++){
+		printf("%4d:%3d | ", i, hypervector[i - 1]);
 		if (i % 8 == 0) printf("\n");
 	}
+}
+
+/*
+* averages all of the values of a given hypervector
+* input: int array that is the unbounded hypervector
+* output: float value that is the sum of the HV values / HV_DIM
+*/
+float get_average(int* hypervector, int hv_len){
+	if(!hypervector) return 0.0;
+
+	int sum = 0;
+	for(int i = 0; i < hv_len; i++){
+		sum += hypervector[i];
+	}
+	return ((float)sum/(float)hv_len);
+}
+
+/*
+* returns the standard deviation of the average values of all unbounded hypervectors
+* input: the float array that is the average values of AMOUNT_OF_DIDGITS hypervectors and the AMOUNT_OF_DIDGITS
+* output:
+*               _______________________
+*              /  1     N
+*     sigma = /  --- * SUM (x_i - mu)^2
+*            V    N    i=1
+*
+* 	Where:
+*    sigma = population standard deviation
+*  	 N     = AMOUNT_OF_DIDGITS
+*  	 x_i   = each individual average value
+*  	 mu    = population mean (SUM(avgs) / N)
+*/
+double get_standard_deviation(float* avgs, int arr_len){
+	if(!avgs || arr_len <= 0) return 0.0;
+
+	double mean = 0;
+	double sum = 0;
+
+	for (int i = 0; i < arr_len; i++){
+		sum += avgs[i];
+	}
+	mean = sum / (float)arr_len;
+
+	sum = 0;
+	for (int i = 0; i < arr_len; i++){
+		sum += pow(avgs[i] - mean, 2);
+	}
+
+	return sqrt(sum / arr_len);
 }
 
 // TODO: Define my tolerance for the Hypervectors
