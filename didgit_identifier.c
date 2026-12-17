@@ -160,7 +160,7 @@ void print_mnist(int num, int count){
 * output: multi-dimensional array with all base hypervectors
 */
 int** make_basis_vectors(){
-	FILE* fp = fopen("python/Basis_Hypervectors.csv", "r"); 	// fp points to path
+	FILE* fp = fopen("Basis_Hypervectors.csv", "r"); 	// fp points to path
 
 	if(!fp) {
 		printf("Can't open file\n");
