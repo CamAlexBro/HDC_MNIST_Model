@@ -10,9 +10,11 @@
 #define GRAY_TOT 256 		// Highest value possible for a grayscale pixel
 #define BUFFER_SIZE 8192	// Stores the size allocated to the inputs from the csv files
 #define AMOUNT_OF_DIDGITS 60000 // Amount of didgets parced
+#define AMOUNT_FOR_TESTING 10000
 
 // Relating Hypervectors
-int** training_hypervectors();
+int** training_hypervectors(int**);
+int* hv_and(int*, int*);
 int* hv_xnor(int*, int*);
 int get_label_of_max(double*);
 double cos_comp(int*, int*);
@@ -41,24 +43,103 @@ void destroyArray(int**);
 */
 
 int main(){
-
 	clock_t start = clock();
 	printf("\n");
 
-	int** trained_hypervectors = training_hypervectors();
+	int** basis_vectors = make_basis_vectors();
+	if(!basis_vectors) return 1;
+	int** trained_hypervectors = training_hypervectors(basis_vectors);
+	if(!trained_hypervectors) return 1;
 
+	clock_t start_a = clock();
+	printf("\n");
+
+	FILE* fp = fopen("CSV_Files/mnist_train.csv", "r");
+	if(!fp) {
+		printf("Can't open file\n");
+		return 1;
+	}
+	char buffer[BUFFER_SIZE];
+	int count = 0;
+
+	int** hypervector_list = make_2D_int_vectors(AMOUNT_FOR_TESTING, HV_DIM);
+	int* label_list = calloc(AMOUNT_FOR_TESTING, sizeof(int));
+
+	while(count < AMOUNT_FOR_TESTING && fgets (buffer, sizeof(buffer), fp)){
+		int* mnist_nums = mnist_to_array(buffer);
+		if(!mnist_nums) break;
+
+		label_list[count] = mnist_nums[0];
+		// for(int i = 0; i < NUM_PIX + 1; i++){
+		// 	//print_mnist(mnist_nums[i], i);
+		// } 
+		int** color_vectors = make_color_vectors(mnist_nums);
+		// print_vectors(color_vectors);
+		int* hypervector = combine_vectors(basis_vectors, color_vectors);
+		// print_hypervector(hypervector);
+		int* compressed_hypervector = compress_hypervector(hypervector);
+		// print_hypervector(hypervector);
+
+		for(int i = 0; i < HV_DIM; i ++){
+			hypervector_list[count][i] = compressed_hypervector[i];
+		}
+
+		free(compressed_hypervector);
+		free(hypervector);
+		destroyArray(color_vectors);
+		free(mnist_nums);
+		count++;
+	}
+
+	int hit_count = 0;
+	for(int i = 0; i < AMOUNT_FOR_TESTING; i++){
+		double* cos_comp_list = calloc(10, sizeof(double));
+		for(int j = 0; j < 10; j ++){
+			// printf("R_HV[%d] cos_comp HV[%d] = %f\n", j, i, cos_comp(reference_hypervectors[j], hypervector_list[i]));
+			cos_comp_list[j] = cos_comp(trained_hypervectors[j], hypervector_list[i]);
+		}
+ 		int label = get_label_of_max(cos_comp_list);
+ 		if(label == label_list[i]) hit_count++;
+ 		else{
+ 			int* new_hypervector = hv_xnor(trained_hypervectors[label_list[i]], hypervector_list[i]);
+ 			for(int j = 0; j < HV_DIM; j++){
+ 				trained_hypervectors[label_list[i]][j] = new_hypervector[j];
+ 			}
+ 			free(new_hypervector);
+ 		}
+ 		free(cos_comp_list);
+	}
+	double hit_rate = (double)hit_count / (double)AMOUNT_FOR_TESTING;
+	printf("Tested %d Entries\n", AMOUNT_FOR_TESTING);
+	printf("Accuracy: %f\n", hit_rate);
+
+
+	destroyArray(basis_vectors);
+	destroyArray(trained_hypervectors);
+	destroyArray(hypervector_list);
+	free(label_list);
 	clock_t end = clock();
-	int time_taken = ((end - start)) / CLOCKS_PER_SEC;
-	printf("\nExecute Time: %d:%d\n", time_taken/60, time_taken % 60);
+
+	int time_taken = ((end - start_a)) / CLOCKS_PER_SEC;
+	printf("Testing Execute Time: %d:%d\n", time_taken/60, time_taken % 60);
+	time_taken = ((end - start)) / CLOCKS_PER_SEC;
+	printf("\nTotal Execute Time: %d:%d\n", time_taken/60, time_taken % 60);
 
 	return 0;
 }
 
 // Relating Hypervectors----------------------------------------------------------------------------------------------------------------------
 
-int** training_hypervectors(){
+/*
+* Used to be main()
+*
+*
+*
+*/
+int** training_hypervectors(int** basis_vectors){
 	clock_t start = clock();
 	printf("\n");
+	if(!basis_vectors) return NULL;
 
 	// This section Creates 2 Lists, Hypervectors and Labels, the index of each correspond to the other
 	//----------------------------------------------------------------------------------------------------------------------------------------
@@ -66,12 +147,6 @@ int** training_hypervectors(){
 	FILE* fp = fopen("CSV_Files/mnist_train.csv", "r");
 	if(!fp) {
 		printf("Can't open file\n");
-		return NULL;
-	}
-
-	int** basis_vectors = make_basis_vectors();
-	if(!basis_vectors){
-		fclose(fp);
 		return NULL;
 	}
 
@@ -123,54 +198,61 @@ int** training_hypervectors(){
  				reference_hypervectors[label][j] = hypervector_list[i][j];
  			}
  		}else{
- 			// printf("STOP %d\n", 1);
- 			double* cos_comp_list = calloc(10, sizeof(double));
- 			// printf("STOP %d\n", 2);
- 			for(int j = 0; j < 10; j ++){
- 				// printf("R_HV[%d] cos_comp HV[%d] = %f\n", j, i, cos_comp(reference_hypervectors[j], hypervector_list[i]));
- 				cos_comp_list[j] = cos_comp(reference_hypervectors[j], hypervector_list[i]);
- 			}
- 			// printf("STOP %d\n", 3);
- 			label = get_label_of_max(cos_comp_list);
- 			// printf("STOP %d\n", 4);
+ 			label = label_list[i];
  			int* new_hypervector = hv_xnor(reference_hypervectors[label], hypervector_list[i]);
- 			// printf("STOP %d\n", 5);
  			for(int j = 0; j < HV_DIM; j++){
  				reference_hypervectors[label][j] = new_hypervector[j];
  			}
- 			// printf("STOP %d\n", 6);
  			free(new_hypervector);
- 			// printf("STOP %d\n", 7);
- 			free(cos_comp_list);
- 			// printf("STOP %d\n", 8);
  		}
  	}
 
- 	printf("Trained Hypervectors\n");
- 	for(int i = 0; i < 10; i++){
- 		printf("Label: %d\n", i);
- 		print_hypervector(reference_hypervectors[i]);
- 	}
+ 	// printf("Trained Hypervectors\n");
+ 	// for(int i = 0; i < 10; i++){
+ 	// 	printf("Label: %d\n", i);
+ 	// 	print_hypervector(reference_hypervectors[i]);
+ 	// }
 
  	// This section just closes up shop
 	//----------------------------------------------------------------------------------------------------------------------------------------
 	
 	fclose(fp);
 	free(label_list);
-	destroyArray(basis_vectors);
 	destroyArray(hypervector_list);
 
+	printf("Trained %d Entries\n", AMOUNT_OF_DIDGITS);
 	clock_t end = clock();
 	int time_taken = ((end - start)) / CLOCKS_PER_SEC;
-	printf("\nExecute Time: %d:%d\n", time_taken/60, time_taken % 60);
+	printf("Training Execute Time: %d:%d\n", time_taken/60, time_taken % 60);
 
 	return reference_hypervectors;
 }
 
 /*
+* Takes two binary HVs and returns the bitwise AND Hypervector 
+* input: two binary hypervectors
+* output: one binary hypervector
+*/
+int* hv_and(int* hv_a, int* hv_b){
+	if(!hv_a || !hv_b) return NULL;
+
+	int* a_and_b = calloc(HV_DIM, sizeof(int));
+	if(!a_and_b){
+		free(a_and_b);
+		return NULL;
+	}
+
+	for(int i = 0; i < HV_DIM; i++){
+		a_and_b[i] = hv_a[i] * hv_b[i];
+	}
+
+	return a_and_b;
+}
+
+/*
 * Takes two binary HVs and returns the bitwise XNOR Hypervector 
-* input: 
-*
+* input: two binary hypervectors
+* output: one binary hypervector
 */
 int* hv_xnor(int* hv_a, int* hv_b){
 	if(!hv_a || !hv_b) return NULL;
@@ -442,7 +524,7 @@ void print_hypervector(int* hypervector){
 
 	for(int i = 1; i <= HV_DIM; i++){
 		printf("%4d:%3d | ", i, hypervector[i - 1]);
-		if (i % 16 == 0) printf("\n");
+		if (i % 8 == 0) printf("\n");
 	}
 }
 
